@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.obhod.security.Integrity
+import app.obhod.ui.screens.AppScaffold
 import app.obhod.vpn.ObhodVpnService
 
 class MainActivity : ComponentActivity() {
