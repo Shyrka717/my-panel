@@ -14,8 +14,8 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "obhod")
 
 data class AppSettings(
-    val strategyId: String = "split_tlsrec",
-    val customArgs: String = "-s 1+s -r 1+s",
+    val strategyId: String = Strategy.DEFAULT_ID,
+    val customArgs: String = "-s1+sm -r1+sm",
     val licenseKey: String = "",
     val ipv6: Boolean = false,
     val startOnBoot: Boolean = false,
@@ -36,7 +36,7 @@ class SettingsRepository(private val context: Context) {
 
     val settings: Flow<AppSettings> = context.dataStore.data.map { p ->
         AppSettings(
-            strategyId = p[Keys.STRATEGY] ?: "split_tlsrec",
+            strategyId = p[Keys.STRATEGY] ?: Strategy.DEFAULT_ID,
             customArgs = p[Keys.CUSTOM] ?: AppSettings().customArgs,
             licenseKey = p[Keys.LICENSE] ?: "",
             ipv6 = p[Keys.IPV6] ?: false,

@@ -197,7 +197,7 @@ private fun StrategyScreen(settings: AppSettings, onStrategy: (String) -> Unit, 
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                "Пример: -s 1+s -r 1+s",
+                "Пример: -s1+sm -r1+sm   (+sm = середина SNI)",
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

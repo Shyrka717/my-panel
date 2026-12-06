@@ -50,6 +50,7 @@ class ObhodVpnService : VpnService() {
         startForegroundCompat()
         try {
             Logger.log(TAG, "=== старт туннеля === стратегия=${settings.strategyId} args=${settings.effectiveArgs().joinToString(" ")} ipv6=${settings.ipv6}")
+            Logger.log(TAG, "QUIC (UDP/443) блокируется в туннеле → YouTube принудительно на TCP (DNS UDP/53 проходит)")
             app.obhod.core.Diag.status.value = "Запуск byedpi…"
             byeDpi.start(PROXY_HOST, PROXY_PORT, settings.effectiveArgs())
             probeProxy()
