@@ -25,16 +25,19 @@ data class Strategy(
                 description = "Сам перебирает способы обхода при RST/ошибке TLS и " +
                     "запоминает рабочий для каждого сайта (включая видео-серверы " +
                     "googlevideo). Начни с него.",
+                // Gentle methods first: byedpi caches the winning group per IP,
+                // so page hosts (ytimg, m.youtube) settle on a non-corrupting
+                // split and never reach the fakes. Only hosts that RST every
+                // gentle method (googlevideo) fall through to the fakes. OOB /
+                // disOOB / random-CH are left out of auto: they can corrupt the
+                // in-country Google cache nodes that sit only a few hops away.
                 args = listOf(
-                    "--auto=torst,ssl", "-f-1", "-t3", "-r1+sm",
-                    "--auto=torst,ssl", "-f-1", "-t5", "-r1+sm",
-                    "--auto=torst,ssl", "-f-1", "-t2",
-                    "--auto=torst,ssl", "-f-1", "-t3", "-Q", "rand", "-r1+sm",
-                    "--auto=torst,ssl", "-s1+sm", "-d1+sm", "-r1+sm",
-                    "--auto=torst,ssl", "-d1+sm", "-r1+sm",
-                    "--auto=torst,ssl", "-o1+sm", "-r1+sm",
-                    "--auto=torst,ssl", "-q1+sm",
                     "--auto=torst,ssl", "-s1+sm", "-r1+sm",
+                    "--auto=torst,ssl", "-d1+sm", "-r1+sm",
+                    "--auto=torst,ssl", "-s1+sm", "-d1+sm", "-r1+sm",
+                    "--auto=torst,ssl", "-f-1", "-t5", "-r1+sm",
+                    "--auto=torst,ssl", "-f-1", "-t3", "-r1+sm",
+                    "--auto=torst,ssl", "-f-1", "-t8",
                 ),
             ),
             Strategy(
