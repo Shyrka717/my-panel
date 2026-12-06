@@ -31,6 +31,10 @@ class ByeDpi(private val context: Context) {
             add(binary.absolutePath)
             add("-i"); add(host)
             add("-p"); add(port.toString())
+            // Verbose diagnostics (level 1): logs resolved host, chosen auto
+            // group, SNI, and how each connection closed. Lets "не работает" be
+            // diagnosed from the log alone, without logcat.
+            add("-x"); add("1")
             addAll(strategyArgs)
         }
         Logger.log(TAG, "запуск: ${cmd.joinToString(" ")}")
