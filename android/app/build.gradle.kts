@@ -13,7 +13,7 @@ val keystorePath = secret("OBHOD_KEYSTORE")
 
 android {
     namespace = "app.obhod"
-    compileSdk = 37
+    compileSdk = 36
     ndkVersion = "28.2.13676358"
 
     defaultConfig {
