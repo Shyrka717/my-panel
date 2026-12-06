@@ -3,11 +3,15 @@ package app.obhod.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import app.obhod.core.Diag
+import app.obhod.core.TProxyService
 import app.obhod.data.AppSettings
 import app.obhod.data.SettingsRepository
 import app.obhod.security.Integrity
 import app.obhod.vpn.ObhodVpnService
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -25,12 +29,25 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _running = MutableStateFlow(ObhodVpnService.isRunning())
     val running: StateFlow<Boolean> = _running.asStateFlow()
 
+    // Diagnostics surfaced on the home screen.
+    val status: StateFlow<String> = Diag.status
+    val proxyAlive: StateFlow<Boolean> = Diag.proxyAlive
+    val proxyExit: StateFlow<Int?> = Diag.proxyExit
+    private val _stats = MutableStateFlow(longArrayOf(0, 0, 0, 0))
+    val stats: StateFlow<LongArray> = _stats.asStateFlow()
+
     val deviceId: String = Integrity.deviceId(app)
 
     init {
         viewModelScope.launch {
             while (true) {
-                _running.value = ObhodVpnService.isRunning()
+                val run = ObhodVpnService.isRunning()
+                _running.value = run
+                if (run) {
+                    withContext(Dispatchers.IO) {
+                        runCatching { _stats.value = TProxyService.TProxyGetStats() }
+                    }
+                }
                 delay(1000)
             }
         }

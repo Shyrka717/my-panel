@@ -33,6 +33,10 @@ fun AppScaffold(
     running: Boolean,
     settings: AppSettings,
     deviceId: String,
+    status: String,
+    proxyAlive: Boolean,
+    proxyExit: Int?,
+    stats: LongArray,
     onToggle: () -> Unit,
     onStrategy: (String) -> Unit,
     onCustomArgs: (String) -> Unit,
@@ -62,7 +66,7 @@ fun AppScaffold(
     ) { pad ->
         Box(Modifier.padding(pad)) {
             when (tab) {
-                Tab.HOME -> HomeScreen(running, settings, onToggle)
+                Tab.HOME -> HomeScreen(running, settings, status, proxyAlive, proxyExit, stats, onToggle)
                 Tab.STRATEGY -> StrategyScreen(settings, onStrategy, onCustomArgs)
                 Tab.SETTINGS -> SettingsScreen(settings, deviceId, onLicense, onIpv6, onStartOnBoot)
             }
@@ -71,7 +75,15 @@ fun AppScaffold(
 }
 
 @Composable
-private fun HomeScreen(running: Boolean, settings: AppSettings, onToggle: () -> Unit) {
+private fun HomeScreen(
+    running: Boolean,
+    settings: AppSettings,
+    status: String,
+    proxyAlive: Boolean,
+    proxyExit: Int?,
+    stats: LongArray,
+    onToggle: () -> Unit,
+) {
     Column(
         Modifier.fillMaxSize().padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -110,6 +122,10 @@ private fun HomeScreen(running: Boolean, settings: AppSettings, onToggle: () -> 
                 Text("Стратегия: $name")
             },
         )
+        if (running) {
+            Spacer(Modifier.height(12.dp))
+            DiagCard(status, proxyAlive, proxyExit, stats)
+        }
         Spacer(Modifier.weight(1f))
         Text(
             "Локальный туннель. Трафик не покидает устройство и не идёт ни на какой сервер.",
@@ -117,6 +133,32 @@ private fun HomeScreen(running: Boolean, settings: AppSettings, onToggle: () -> 
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+private fun fmtBytes(b: Long): String = when {
+    b >= 1_048_576 -> "%.1f МБ".format(b / 1_048_576.0)
+    b >= 1024 -> "%.1f КБ".format(b / 1024.0)
+    else -> "$b Б"
+}
+
+@Composable
+private fun DiagCard(status: String, proxyAlive: Boolean, proxyExit: Int?, stats: LongArray) {
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Диагностика", fontWeight = FontWeight.SemiBold)
+            Text("Статус: $status", style = MaterialTheme.typography.bodySmall)
+            val proxy = when {
+                proxyExit != null -> "упал (код $proxyExit)"
+                proxyAlive -> "работает (127.0.0.1:1080)"
+                else -> "проверка…"
+            }
+            Text("Прокси byedpi: $proxy", style = MaterialTheme.typography.bodySmall)
+            val tx = stats.getOrElse(1) { 0 }
+            val rx = stats.getOrElse(3) { 0 }
+            Text("Через туннель: ↑ ${fmtBytes(tx)}   ↓ ${fmtBytes(rx)}",
+                style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+        }
     }
 }
 

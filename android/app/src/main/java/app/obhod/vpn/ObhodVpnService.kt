@@ -48,7 +48,9 @@ class ObhodVpnService : VpnService() {
         val settings = runBlocking { SettingsRepository(applicationContext).settings.first() }
         startForegroundCompat()
         try {
+            app.obhod.core.Diag.status.value = "Запуск byedpi…"
             byeDpi.start(PROXY_HOST, PROXY_PORT, settings.effectiveArgs())
+            probeProxy()
 
             val builder = Builder()
                 .setSession("Обход")
@@ -67,13 +69,34 @@ class ObhodVpnService : VpnService() {
             val fd = builder.establish() ?: error("establish() returned null")
             tun = fd
 
+            app.obhod.core.Diag.status.value = "Поднимаю туннель…"
             val cfg = writeConfig(settings.ipv6)
             check(TProxyService.TProxyStartService(cfg.absolutePath, fd.fd)) { "tun2socks start failed" }
+            app.obhod.core.Diag.status.value = "Подключено"
             Log.i(TAG, "tunnel up")
         } catch (t: Throwable) {
             Log.e(TAG, "start failed", t)
+            app.obhod.core.Diag.status.value = "Ошибка: ${t.message}"
             stop()
         }
+    }
+
+    /** Checks the local ByeDPI SOCKS5 proxy is actually listening. */
+    private fun probeProxy() {
+        Thread {
+            repeat(10) {
+                try {
+                    java.net.Socket().use {
+                        it.connect(java.net.InetSocketAddress(PROXY_HOST, PROXY_PORT), 500)
+                    }
+                    app.obhod.core.Diag.proxyAlive.value = true
+                    return@Thread
+                } catch (_: Throwable) {
+                    app.obhod.core.Diag.proxyAlive.value = false
+                    Thread.sleep(300)
+                }
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     private fun stop() {
@@ -81,6 +104,8 @@ class ObhodVpnService : VpnService() {
         runCatching { byeDpi.stop() }
         runCatching { tun?.close() }
         tun = null
+        app.obhod.core.Diag.proxyAlive.value = false
+        if (app.obhod.core.Diag.status.value == "Подключено") app.obhod.core.Diag.status.value = "Отключено"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
         else @Suppress("DEPRECATION") stopForeground(true)
         stopSelf()

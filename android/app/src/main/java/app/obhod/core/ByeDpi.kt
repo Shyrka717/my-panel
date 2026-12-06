@@ -20,6 +20,12 @@ class ByeDpi(private val context: Context) {
 
     fun start(host: String, port: Int, strategyArgs: List<String>) {
         stop()
+        Diag.proxyExit.value = null
+        if (!binary.canExecute()) {
+            Diag.status.value = "Ошибка: нет бинарника byedpi (${binary.name})"
+            Log.e(TAG, "byedpi binary missing/not executable: ${binary.absolutePath}")
+            return
+        }
         val cmd = buildList {
             add(binary.absolutePath)
             add("-i"); add(host)
@@ -45,8 +51,16 @@ class ByeDpi(private val context: Context) {
 
     private fun drainLogs(p: Process) {
         Thread {
+            var last = ""
             runCatching {
-                p.inputStream.bufferedReader().forEachLine { Log.d(TAG, it) }
+                p.inputStream.bufferedReader().forEachLine { Log.d(TAG, it); last = it }
+            }
+            // Process ended: record why so the UI can show it.
+            runCatching {
+                val code = p.exitValue()
+                Diag.proxyExit.value = code
+                if (code != 0) Diag.status.value = "byedpi упал (код $code)" +
+                    if (last.isNotBlank()) ": $last" else ""
             }
         }.apply { isDaemon = true }.start()
     }

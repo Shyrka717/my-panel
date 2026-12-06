@@ -41,10 +41,18 @@ class MainActivity : ComponentActivity() {
             ObhodTheme {
                 val running by vm.running.collectAsStateWithLifecycle()
                 val settings by vm.settings.collectAsStateWithLifecycle()
+                val status by vm.status.collectAsStateWithLifecycle()
+                val proxyAlive by vm.proxyAlive.collectAsStateWithLifecycle()
+                val proxyExit by vm.proxyExit.collectAsStateWithLifecycle()
+                val stats by vm.stats.collectAsStateWithLifecycle()
                 AppScaffold(
                     running = running,
                     settings = settings,
                     deviceId = vm.deviceId,
+                    status = status,
+                    proxyAlive = proxyAlive,
+                    proxyExit = proxyExit,
+                    stats = stats,
                     onToggle = {
                         if (running) stopTunnel()
                         else requestAndConnect(notifPermission, vpnPermission)
