@@ -1,6 +1,5 @@
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
@@ -98,9 +97,8 @@ android {
     }
 }
 
-kotlin {
-    jvmToolchain(17)
-}
+// With built-in Kotlin, kotlin.compilerOptions.jvmTarget defaults to
+// android.compileOptions.targetCompatibility (17), so no kotlin{} block needed.
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2026.08.00")
