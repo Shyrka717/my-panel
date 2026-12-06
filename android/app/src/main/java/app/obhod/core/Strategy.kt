@@ -23,12 +23,18 @@ data class Strategy(
                 id = "auto",
                 title = "Авто (рекомендуется)",
                 description = "Сам перебирает способы обхода при RST/ошибке TLS и " +
-                    "запоминает рабочий для каждого сайта. Начни с него.",
+                    "запоминает рабочий для каждого сайта (включая видео-серверы " +
+                    "googlevideo). Начни с него.",
                 args = listOf(
-                    "--auto=torst,ssl", "-s1+sm", "-r1+sm",
-                    "--auto=torst,ssl", "-f-1", "-t3", "-s1+sm",
+                    "--auto=torst,ssl", "-f-1", "-t3", "-r1+sm",
+                    "--auto=torst,ssl", "-f-1", "-t5", "-r1+sm",
+                    "--auto=torst,ssl", "-f-1", "-t2",
+                    "--auto=torst,ssl", "-f-1", "-t3", "-Q", "rand", "-r1+sm",
+                    "--auto=torst,ssl", "-s1+sm", "-d1+sm", "-r1+sm",
                     "--auto=torst,ssl", "-d1+sm", "-r1+sm",
-                    "--auto=torst,ssl", "-f-1", "-t8",
+                    "--auto=torst,ssl", "-o1+sm", "-r1+sm",
+                    "--auto=torst,ssl", "-q1+sm",
+                    "--auto=torst,ssl", "-s1+sm", "-r1+sm",
                 ),
             ),
             Strategy(
@@ -48,6 +54,13 @@ data class Strategy(
                 title = "Fake + Split",
                 description = "Подставной пакет (TTL 3) + разрез SNI.",
                 args = listOf("-f-1", "-t3", "-s1+sm"),
+            ),
+            Strategy(
+                id = "video",
+                title = "Видео (googlevideo)",
+                description = "Сильный способ под видео-серверы: fake со случайным " +
+                    "ClientHello + disorder по SNI + TLS-record.",
+                args = listOf("-f-1", "-t3", "-Q", "rand", "-d1+sm", "-r1+sm"),
             ),
             Strategy(
                 id = "fake_ttl",
