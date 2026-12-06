@@ -14,34 +14,34 @@ data class Strategy(
     companion object {
         val PRESETS: List<Strategy> = listOf(
             Strategy(
-                id = "auto",
-                title = "Авто",
-                description = "Подбирает обход при обнаружении блокировки. Хороший старт.",
-                args = listOf("-Ku", "--auto=torst", "-An", "-d", "1", "-An", "-s", "1+s", "-r", "1+s"),
-            ),
-            Strategy(
                 id = "split_tlsrec",
                 title = "Split + TLSRec",
                 description = "Разрез запроса и ClientHello по SNI. Часто работает на YouTube.",
-                args = listOf("-Ku", "-s", "1+s", "-r", "1+s"),
+                args = listOf("-s", "1+s", "-r", "1+s"),
             ),
             Strategy(
                 id = "disorder",
                 title = "Disorder",
                 description = "Отправка частей в обратном порядке. Discord, голосовые.",
-                args = listOf("-Ku", "-d", "1+s", "-r", "1+s"),
+                args = listOf("-d", "1+s", "-r", "1+s"),
             ),
             Strategy(
                 id = "fake",
                 title = "Fake TTL",
                 description = "Подставной пакет с малым TTL перед запросом.",
-                args = listOf("-Ku", "-f", "-1", "-t", "8", "-r", "1+s"),
+                args = listOf("-f", "-1", "-t", "8", "-r", "1+s"),
             ),
             Strategy(
                 id = "oob",
                 title = "OOB",
                 description = "Разрез с отправкой части как OOB-данных.",
-                args = listOf("-Ku", "-o", "1+s", "-r", "1+s"),
+                args = listOf("-o", "1+s", "-r", "1+s"),
+            ),
+            Strategy(
+                id = "auto",
+                title = "Авто",
+                description = "Подбирает обход при обнаружении блокировки.",
+                args = listOf("--auto=torst", "-s", "1+s", "-d", "1+s", "-r", "1+s"),
             ),
         )
 
