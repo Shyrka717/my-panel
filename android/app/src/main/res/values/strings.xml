@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Обход</string>
+    <string name="tunnel_notification_channel">Туннель</string>
+</resources>

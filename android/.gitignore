@@ -1,0 +1,10 @@
+.gradle/
+build/
+local.properties
+*.jks
+*.keystore
+*.pem
+/app/src/main/jniLibs/
+/app/src/main/jni/byedpi/
+/app/src/main/jni/hev-socks5-tunnel/
+/app/.cxx/

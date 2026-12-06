@@ -1,0 +1,150 @@
+package app.obhod.vpn
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import android.os.ParcelFileDescriptor
+import android.util.Log
+import app.obhod.R
+import app.obhod.core.ByeDpi
+import app.obhod.core.TProxyService
+import app.obhod.data.SettingsRepository
+import app.obhod.ui.MainActivity
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import java.io.File
+
+/**
+ * Local VpnService. The tun interface is routed into an in-process tun2socks
+ * (hev-socks5-tunnel) that forwards to a local ByeDPI SOCKS5 proxy. No traffic
+ * ever leaves the device through any external server — the "VPN" is only the
+ * OS-sanctioned way to intercept packets without root.
+ */
+class ObhodVpnService : VpnService() {
+
+    private var tun: ParcelFileDescriptor? = null
+    private lateinit var byeDpi: ByeDpi
+
+    override fun onCreate() {
+        super.onCreate()
+        byeDpi = ByeDpi(this)
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> { stop(); return START_NOT_STICKY }
+            else -> start()
+        }
+        return START_STICKY
+    }
+
+    private fun start() {
+        if (TProxyService.TProxyIsRunning()) return
+        val settings = runBlocking { SettingsRepository(applicationContext).settings.first() }
+        startForegroundCompat()
+        try {
+            byeDpi.start(PROXY_HOST, PROXY_PORT, settings.effectiveArgs())
+
+            val builder = Builder()
+                .setSession("Обход")
+                .setMtu(MTU)
+                .addAddress("10.0.0.2", 32)
+                .addRoute("0.0.0.0", 0)
+                .addDnsServer("1.1.1.1")
+                .addDnsServer("8.8.8.8")
+            if (settings.ipv6) {
+                builder.addAddress("fd00:1:1:1::2", 64).addRoute("::", 0)
+            }
+            builder.setConfigureIntent(activityIntent())
+            // Never tunnel our own traffic (the local proxy), or we loop.
+            runCatching { builder.addDisallowedApplication(packageName) }
+
+            val fd = builder.establish() ?: error("establish() returned null")
+            tun = fd
+
+            val cfg = writeConfig(settings.ipv6)
+            check(TProxyService.TProxyStartService(cfg.absolutePath, fd.fd)) { "tun2socks start failed" }
+            Log.i(TAG, "tunnel up")
+        } catch (t: Throwable) {
+            Log.e(TAG, "start failed", t)
+            stop()
+        }
+    }
+
+    private fun stop() {
+        runCatching { TProxyService.TProxyStopService() }
+        runCatching { byeDpi.stop() }
+        runCatching { tun?.close() }
+        tun = null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) stopForeground(STOP_FOREGROUND_REMOVE)
+        else @Suppress("DEPRECATION") stopForeground(true)
+        stopSelf()
+    }
+
+    override fun onRevoke() { stop() }
+    override fun onDestroy() { stop(); super.onDestroy() }
+
+    private fun writeConfig(ipv6: Boolean): File {
+        val yaml = """
+            tunnel:
+              mtu: $MTU
+            socks5:
+              address: '$PROXY_HOST'
+              port: $PROXY_PORT
+              udp: 'udp'
+            misc:
+              task-stack-size: 20480
+              log-level: warn
+        """.trimIndent()
+        return File(cacheDir, "tun2socks.yaml").apply { writeText(yaml) }
+    }
+
+    private fun activityIntent(): PendingIntent {
+        val i = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        return PendingIntent.getActivity(this, 0, i, PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun startForegroundCompat() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            nm.createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.tunnel_notification_channel), NotificationManager.IMPORTANCE_LOW)
+            )
+        }
+        val stopPending = PendingIntent.getService(
+            this, 1, Intent(this, ObhodVpnService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_IMMUTABLE
+        )
+        val n: Notification = Notification.Builder(this, CHANNEL)
+            .setContentTitle("Обход активен")
+            .setContentText("Локальный туннель, трафик не покидает устройство")
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentIntent(activityIntent())
+            .addAction(Notification.Action.Builder(null, "Стоп", stopPending).build())
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            startForeground(NOTIF_ID, n, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, n)
+        }
+    }
+
+    companion object {
+        private const val TAG = "ObhodVpn"
+        private const val CHANNEL = "tunnel"
+        private const val NOTIF_ID = 42
+        private const val MTU = 8500
+        const val PROXY_HOST = "127.0.0.1"
+        const val PROXY_PORT = 1080
+        const val ACTION_STOP = "app.obhod.STOP"
+
+        fun isRunning(): Boolean = runCatching { TProxyService.TProxyIsRunning() }.getOrDefault(false)
+    }
+}
