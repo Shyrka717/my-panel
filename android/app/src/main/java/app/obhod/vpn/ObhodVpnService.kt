@@ -12,6 +12,7 @@ import android.os.ParcelFileDescriptor
 import android.util.Log
 import app.obhod.R
 import app.obhod.core.ByeDpi
+import app.obhod.core.Logger
 import app.obhod.core.TProxyService
 import app.obhod.data.SettingsRepository
 import app.obhod.ui.MainActivity
@@ -48,6 +49,7 @@ class ObhodVpnService : VpnService() {
         val settings = runBlocking { SettingsRepository(applicationContext).settings.first() }
         startForegroundCompat()
         try {
+            Logger.log(TAG, "=== старт туннеля === стратегия=${settings.strategyId} args=${settings.effectiveArgs().joinToString(" ")} ipv6=${settings.ipv6}")
             app.obhod.core.Diag.status.value = "Запуск byedpi…"
             byeDpi.start(PROXY_HOST, PROXY_PORT, settings.effectiveArgs())
             probeProxy()
@@ -64,21 +66,41 @@ class ObhodVpnService : VpnService() {
             }
             builder.setConfigureIntent(activityIntent())
             // Never tunnel our own traffic (the local proxy), or we loop.
-            runCatching { builder.addDisallowedApplication(packageName) }
+            val excluded = runCatching { builder.addDisallowedApplication(packageName); true }.getOrDefault(false)
+            Logger.log(TAG, "tun: mtu=$MTU addr=10.0.0.2/32 route=0.0.0.0/0 dns=1.1.1.1,8.8.8.8 ipv6=${settings.ipv6} self-excluded=$excluded")
+            if (!excluded) Logger.log(TAG, "ВНИМАНИЕ: не удалось исключить своё приложение — возможна петля трафика")
 
-            val fd = builder.establish() ?: error("establish() returned null")
+            val fd = builder.establish() ?: error("establish() вернул null")
             tun = fd
+            Logger.log(TAG, "VpnService.establish() ок, fd=${fd.fd}")
 
             app.obhod.core.Diag.status.value = "Поднимаю туннель…"
             val cfg = writeConfig(settings.ipv6)
-            check(TProxyService.TProxyStartService(cfg.absolutePath, fd.fd)) { "tun2socks start failed" }
+            Logger.log(TAG, "tun2socks конфиг:\n${cfg.readText()}")
+            val ok = TProxyService.TProxyStartService(cfg.absolutePath, fd.fd)
+            Logger.log(TAG, "TProxyStartService -> $ok, запущен=${TProxyService.TProxyIsRunning()}")
+            check(ok) { "tun2socks start failed" }
             app.obhod.core.Diag.status.value = "Подключено"
-            Log.i(TAG, "tunnel up")
+            Logger.log(TAG, "туннель поднят")
+            startStatsLogging()
         } catch (t: Throwable) {
-            Log.e(TAG, "start failed", t)
+            Logger.log(TAG, "старт туннеля упал", t)
             app.obhod.core.Diag.status.value = "Ошибка: ${t.message}"
             stop()
         }
+    }
+
+    /** Periodically logs tunnel counters so a stalled transfer is visible in the log. */
+    private fun startStatsLogging() {
+        Thread {
+            while (TProxyService.TProxyIsRunning()) {
+                runCatching {
+                    val s = TProxyService.TProxyGetStats()
+                    Logger.log("stats", "↑${s.getOrElse(1){0}}B/${s.getOrElse(0){0}}pkt  ↓${s.getOrElse(3){0}}B/${s.getOrElse(2){0}}pkt  proxyAlive=${app.obhod.core.Diag.proxyAlive.value}")
+                }
+                Thread.sleep(5000)
+            }
+        }.apply { isDaemon = true }.start()
     }
 
     /** Checks the local ByeDPI SOCKS5 proxy is actually listening. */
@@ -90,9 +112,11 @@ class ObhodVpnService : VpnService() {
                         it.connect(java.net.InetSocketAddress(PROXY_HOST, PROXY_PORT), 500)
                     }
                     app.obhod.core.Diag.proxyAlive.value = true
+                    Logger.log(TAG, "прокси 127.0.0.1:$PROXY_PORT отвечает (попытка ${it + 1})")
                     return@Thread
                 } catch (_: Throwable) {
                     app.obhod.core.Diag.proxyAlive.value = false
+                    if (it == 9) Logger.log(TAG, "прокси 127.0.0.1:$PROXY_PORT НЕ отвечает после 10 попыток")
                     Thread.sleep(300)
                 }
             }
@@ -100,6 +124,7 @@ class ObhodVpnService : VpnService() {
     }
 
     private fun stop() {
+        Logger.log(TAG, "остановка туннеля")
         runCatching { TProxyService.TProxyStopService() }
         runCatching { byeDpi.stop() }
         runCatching { tun?.close() }

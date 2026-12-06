@@ -21,9 +21,10 @@ class ByeDpi(private val context: Context) {
     fun start(host: String, port: Int, strategyArgs: List<String>) {
         stop()
         Diag.proxyExit.value = null
+        Logger.log(TAG, "binary=${binary.absolutePath} exists=${binary.exists()} exec=${binary.canExecute()} size=${binary.length()}")
         if (!binary.canExecute()) {
             Diag.status.value = "Ошибка: нет бинарника byedpi (${binary.name})"
-            Log.e(TAG, "byedpi binary missing/not executable: ${binary.absolutePath}")
+            Logger.log(TAG, "byedpi binary missing/not executable")
             return
         }
         val cmd = buildList {
@@ -32,11 +33,14 @@ class ByeDpi(private val context: Context) {
             add("-p"); add(port.toString())
             addAll(strategyArgs)
         }
-        Log.i(TAG, "starting byedpi: ${cmd.joinToString(" ")}")
-        process = ProcessBuilder(cmd)
-            .redirectErrorStream(true)
-            .start()
-        drainLogs(process!!)
+        Logger.log(TAG, "запуск: ${cmd.joinToString(" ")}")
+        runCatching {
+            process = ProcessBuilder(cmd).redirectErrorStream(true).start()
+            drainLogs(process!!)
+        }.onFailure {
+            Diag.status.value = "Ошибка запуска byedpi: ${it.message}"
+            Logger.log(TAG, "ProcessBuilder.start() упал", it)
+        }
     }
 
     fun isAlive(): Boolean = process?.isAlive == true
@@ -53,12 +57,13 @@ class ByeDpi(private val context: Context) {
         Thread {
             var last = ""
             runCatching {
-                p.inputStream.bufferedReader().forEachLine { Log.d(TAG, it); last = it }
+                p.inputStream.bufferedReader().forEachLine { Logger.log("byedpi", it); last = it }
             }
             // Process ended: record why so the UI can show it.
             runCatching {
                 val code = p.exitValue()
                 Diag.proxyExit.value = code
+                Logger.log(TAG, "byedpi завершился, код=$code" + if (last.isNotBlank()) ", последняя строка: $last" else "")
                 if (code != 0) Diag.status.value = "byedpi упал (код $code)" +
                     if (last.isNotBlank()) ": $last" else ""
             }

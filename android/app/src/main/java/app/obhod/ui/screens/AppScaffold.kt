@@ -22,6 +22,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import android.content.Intent
+import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.FileProvider
+import app.obhod.core.Logger
 import app.obhod.core.Strategy
 import app.obhod.data.AppSettings
 import app.obhod.security.Integrity
@@ -193,7 +197,7 @@ private fun StrategyScreen(settings: AppSettings, onStrategy: (String) -> Unit, 
                 modifier = Modifier.fillMaxWidth(),
             )
             Text(
-                "Пример: -Ku --auto=torst -An -s 1+s -r 1+s",
+                "Пример: -s 1+s -r 1+s",
                 style = MaterialTheme.typography.bodySmall,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -226,6 +230,10 @@ private fun SettingsScreen(
 
         HorizontalDivider()
 
+        LogSection()
+
+        HorizontalDivider()
+
         Text("Лицензия", style = MaterialTheme.typography.titleMedium)
         Card {
             Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -246,6 +254,34 @@ private fun SettingsScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@Composable
+private fun LogSection() {
+    val context = LocalContext.current
+    Text("Логи", style = MaterialTheme.typography.titleMedium)
+    Text(
+        "Подробный лог пишется в память телефона. Отправь его, если что-то не работает.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val path = Logger.logFile()?.absolutePath ?: "—"
+    Text(path, style = MaterialTheme.typography.bodySmall, fontFamily = FontFamily.Monospace)
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Button(onClick = {
+            val f = Logger.logFile() ?: return@Button
+            runCatching {
+                val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", f)
+                val send = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                context.startActivity(Intent.createChooser(send, "Отправить лог").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
+        }) { Text("Поделиться логом") }
+        OutlinedButton(onClick = { Logger.clear() }) { Text("Очистить") }
     }
 }
 
